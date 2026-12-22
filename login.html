@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Mesa de Campanha</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/sessao.js"></script>
+</head>
+<body class="auth-body">
+<main class="auth">
+  <p class="auth-marca">Mesa de Campanha</p>
+  <h1>Entrar</h1>
+  <p class="mut">Apoio à fiscalização de campanhas: eventos e condomínios.</p>
+
+  <p class="note auth-aviso"><b>Protótipo com dados fictícios.</b> O login com conta ainda não está ativo. Não digite senhas reais.</p>
+
+  <form id="conta" class="auth-form" aria-describedby="contaInfo">
+    <fieldset disabled>
+      <legend class="mut">Entrar com conta</legend>
+      <label for="email">E-mail institucional</label>
+      <input id="email" type="email" autocomplete="off" placeholder="nome@exemplo.org">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="off">
+      <button class="btn" type="submit">Entrar</button>
+    </fieldset>
+    <p id="contaInfo" class="mut auth-mini">Disponível na versão da Prova de Conceito, com perfis de acesso definidos pelo CAU/SP.</p>
+  </form>
+
+  <div class="auth-sep"><span>ou</span></div>
+
+  <form id="demo" class="auth-form">
+    <label for="perfil">Entrar no modo demonstração como</label>
+    <select id="perfil"></select>
+    <button class="btn primary" type="submit">Entrar na demonstração</button>
+  </form>
+  <p class="mut auth-mini">Nada é enviado a servidores. As decisões que você registrar ficam guardadas só neste navegador.</p>
+</main>
+<script>
+(() => {
+  const PERFIS = [
+    { nome: 'Marina Alves', perfil: 'Fiscal', lotacao: 'Sede São Paulo' },
+    { nome: 'Camila Azevedo', perfil: 'Fiscal', lotacao: 'Sede São Paulo' },
+    { nome: 'Rafael Lima', perfil: 'Fiscal', lotacao: 'Regional' },
+    { nome: 'Beatriz Souza', perfil: 'Fiscal', lotacao: 'Regional' }
+  ];
+  const sel = document.getElementById('perfil');
+  sel.innerHTML = PERFIS.map((p, i) => `<option value="${i}">${p.nome} · ${p.perfil}, ${p.lotacao}</option>`).join('');
+
+  const volta = new URLSearchParams(location.search).get('volta') || '';
+  const destino = 'index.html' + (/^#[\w-]*$/.test(volta) ? volta : '');
+
+  if (MC.sessao()) { location.replace(destino); return; }
+
+  document.getElementById('conta').addEventListener('submit', e => e.preventDefault());
+  document.getElementById('demo').addEventListener('submit', e => {
+    e.preventDefault();
+    const ok = MC.entrar(PERFIS[+sel.value]);
+    /* Se o navegador bloquear o armazenamento local, entra mesmo assim, sem guardar a sessão. */
+    location.href = ok ? destino : 'index.html?demo=1' + destino.replace('index.html', '');
+  });
+})();
+</script>
+</body>
+</html>

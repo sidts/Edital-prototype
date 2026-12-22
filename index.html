@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa de Campanha · protótipo</title>
+<meta name="description" content="Protótipo de apoio à fiscalização de estandes em feiras, com dados fictícios.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/sessao.js"></script>
+<script>
+  /* Sem sessão de demonstração: vai para a tela de entrada, guardando para onde voltar. */
+  if (!MC.sessao() && !/[?&]demo=1/.test(location.search)) {
+    location.replace('login.html' + (location.hash ? '?volta=' + encodeURIComponent(location.hash) : ''));
+  }
+</script>
+</head>
+<body>
+<button class="pular" type="button" onclick="document.getElementById('view').focus()">Pular para o conteúdo</button>
+<header class="bar">
+  <a class="brand" href="#campanhas">Mesa de Campanha</a><span class="mut">CAU/SP · Fiscalização</span>
+  <div class="user">
+    <span class="av" id="uIni" aria-hidden="true">MA</span>
+    <span class="who"><b id="uNome">Marina Alves</b><span class="mut" id="uPerfil">Fiscal</span>
+      <span class="ulinks"><button class="sair" data-a="resetDemo">Reiniciar demo</button><button class="sair" data-a="logout">Sair</button></span>
+    </span>
+  </div>
+</header>
+<div class="demo">Protótipo com dados fictícios. As consultas às bases são simuladas, e o que você fizer fica guardado só neste navegador.</div>
+<main id="view" tabindex="-1"><p class="empty">Carregando…</p></main>
+<div class="ov" id="ov"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<noscript><p class="erro">Este protótipo precisa de JavaScript habilitado no navegador.</p></noscript>
+<script>
+  (() => {
+    const s = MC.sessao(); if (!s) return;
+    document.getElementById('uNome').textContent = s.nome;
+    document.getElementById('uPerfil').textContent = s.perfil + (s.lotacao ? ' · ' + s.lotacao : '');
+    document.getElementById('uIni').textContent = s.nome.split(' ').map(p => p[0]).slice(0, 2).join('');
+  })();
+</script>
+<script src="js/app.js"></script>
+</body>
+</html>
