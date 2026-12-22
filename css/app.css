@@ -177,3 +177,20 @@ code{font-size:13px;background:var(--soft);border-radius:4px;padding:1px 5px}
 .auth-mini{font-size:13px;margin-top:8px}
 .auth-sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin:20px 0}
 .auth-sep::before,.auth-sep::after{content:"";flex:1;border-top:1px solid var(--line)}
+
+/* envio de arquivos */
+.prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;border-radius:5px;background:var(--acc,#0F766E);transition:width .25s}
+.prog.indef i{width:35%!important;animation:prog 1.2s ease-in-out infinite}
+@keyframes prog{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+.envl{list-style:none;margin:0;padding:0;font-size:14px}
+.envl li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.envl li span:first-child{overflow-wrap:anywhere}
+.envl li span:last-child{white-space:nowrap}
+.envr{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}
+.envr div{background:var(--soft);border-radius:8px;padding:12px;text-align:center}
+.envr b{display:block;font-size:24px}
+.envr span{font-size:13px}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}.prog.indef i{animation:none;width:100%!important;opacity:.5}}
+/* escurece também o painel lateral, para o modal não se misturar com ele */
+.modal.on{box-shadow:0 0 0 100vmax rgba(31,35,40,.4),0 12px 40px rgba(0,0,0,.25)}

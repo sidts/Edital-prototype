@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <script src="js/sessao.js"></script>
+<script src="js/modo.js"></script>
 </head>
 <body class="auth-body">
 <main class="auth">
@@ -17,10 +18,10 @@
   <h1>Entrar</h1>
   <p class="mut">Apoio à fiscalização de campanhas: eventos e condomínios.</p>
 
-  <p class="note auth-aviso"><b>Protótipo com dados fictícios.</b> O login com conta ainda não está ativo. Não digite senhas reais.</p>
+  <p class="note auth-aviso" data-demo><b>Protótipo com dados fictícios.</b> O login com conta ainda não está ativo. Não digite senhas reais.</p>
 
   <form id="conta" class="auth-form" aria-describedby="contaInfo">
-    <fieldset disabled>
+    <fieldset id="contaCampos" disabled>
       <legend class="mut">Entrar com conta</legend>
       <label for="email">E-mail institucional</label>
       <input id="email" type="email" autocomplete="off" placeholder="nome@exemplo.org">
@@ -28,20 +29,47 @@
       <input id="senha" type="password" autocomplete="off">
       <button class="btn" type="submit">Entrar</button>
     </fieldset>
+    <p id="contaErro" class="note" role="alert" hidden></p>
     <p id="contaInfo" class="mut auth-mini">Disponível na versão da Prova de Conceito, com perfis de acesso definidos pelo CAU/SP.</p>
   </form>
 
-  <div class="auth-sep"><span>ou</span></div>
+  <div class="auth-sep" data-demo><span>ou</span></div>
 
-  <form id="demo" class="auth-form">
+  <form id="demo" class="auth-form" data-demo>
     <label for="perfil">Entrar no modo demonstração como</label>
     <select id="perfil"></select>
     <button class="btn primary" type="submit">Entrar na demonstração</button>
   </form>
-  <p class="mut auth-mini">Nada é enviado a servidores. As decisões que você registrar ficam guardadas só neste navegador.</p>
+  <p class="mut auth-mini" id="ondeFica">Nada é enviado a servidores. As decisões que você registrar ficam guardadas só neste navegador.</p>
 </main>
 <script>
 (() => {
+  if (window.MC_SERVIDOR) {
+    /* Login real: some a demonstração e entram os campos de conta. */
+    const $ = id => document.getElementById(id), erro = $('contaErro');
+    document.querySelectorAll('[data-demo]').forEach(e => e.remove());
+    $('contaCampos').disabled = false;
+    $('email').autocomplete = 'username';
+    $('senha').autocomplete = 'current-password';
+    $('email').required = $('senha').required = true;
+    $('contaInfo').textContent = 'Não tem conta ou esqueceu a senha? Peça a quem administra o sistema.';
+    $('ondeFica').textContent = 'Decisões, histórico e arquivos ficam no servidor e são vistos por todos os fiscais.';
+    $('email').focus();
+    $('conta').addEventListener('submit', async e => {
+      e.preventDefault();
+      const corpo = JSON.stringify({ email: $('email').value, senha: $('senha').value });
+      $('contaCampos').disabled = true; erro.hidden = true;
+      let msg = 'Sem conexão com o servidor. Tente de novo.';
+      try {
+        const r = await fetch('/api/entrar', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mesa': '1' }, body: corpo });
+        if (r.ok) { location.replace('/campanha' + location.hash); return; }
+        msg = (await r.json()).erro;
+      } catch (e) { /* fica a mensagem de conexão */ }
+      erro.textContent = msg; erro.hidden = false;
+      $('contaCampos').disabled = false; $('senha').value = ''; $('senha').focus();
+    });
+    return;
+  }
   const PERFIS = [
     { nome: 'Marina Alves', perfil: 'Fiscal', lotacao: 'Sede São Paulo' },
     { nome: 'Camila Azevedo', perfil: 'Fiscal', lotacao: 'Sede São Paulo' },

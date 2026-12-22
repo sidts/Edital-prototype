@@ -1,0 +1,33 @@
+# O nome precisa ser único no Fly. Se trocar, troque também o PHX_HOST.
+app = "mesa-de-campanha"
+primary_region = "gru"
+
+[build]
+
+[env]
+  PHX_HOST = "mesa-de-campanha.fly.dev"
+  PORT = "4000"
+
+# O SQLite e os arquivos ficam neste volume, então roda sempre uma máquina só.
+[mounts]
+  source = "dados"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/saude"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

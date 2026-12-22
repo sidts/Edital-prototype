@@ -16,7 +16,8 @@ window.MC = (() => {
   };
   return {
     ler, gravar, apagar,
-    sessao: () => ler(CHAVE_SESSAO),
+    /* com servidor, quem diz quem entrou é o js/modo.js respondido por ele */
+    sessao: () => window.MC_SERVIDOR ? window.MC_USUARIO || null : ler(CHAVE_SESSAO),
     entrar: perfil => gravar(CHAVE_SESSAO, { ...perfil, desde: new Date().toISOString() }),
     sair: () => apagar(CHAVE_SESSAO)
   };

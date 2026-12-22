@@ -1,0 +1,14 @@
+*
+!index.html
+!login.html
+!404.html
+!css
+!js
+!img
+!server/mix.exs
+!server/mix.lock
+!server/config
+!server/lib
+!server/priv
+!server/entrada.sh
+!server/usuario.sh
