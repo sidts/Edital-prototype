@@ -8,14 +8,12 @@ Protótipo navegável de uma ferramenta de apoio à fiscalização de campanhas 
 
 O mesmo site roda de dois jeitos:
 
-- **Estático** (GitHub Pages): sem servidor, tudo fica no navegador.
+- **Estático**: sem servidor, tudo fica no navegador.
 - **Com servidor** (local ou Fly.io): backend em Elixir/Phoenix, na pasta `server/`.
 
 ## Como abrir
 
-**Online:** depois de publicar no GitHub Pages, o site fica em `https://<usuario>.github.io/<repositorio>/`.
-
-**No computador:** baixe o repositório e abra `index.html` no navegador. Também funciona com um servidor local:
+Baixe o repositório e abra `index.html` no navegador. Também funciona com um servidor local:
 
 ```bash
 python3 -m http.server 8000
@@ -91,7 +89,7 @@ Funções acrescentadas neste repositório:
 ```
 index.html        aplicação (rotas por # na URL)
 login.html        tela de entrada
-404.html          erro 404 do GitHub Pages
+404.html          página de erro 404
 css/app.css       estilos
 js/sessao.js      sessão de demonstração e armazenamento local
 js/app.js         dados fictícios, telas e ações
@@ -102,12 +100,6 @@ img/favicon.svg
 ```
 
 O frontend não tem dependências nem etapa de build. A única chamada externa é a fonte Inter, do Google Fonts; sem ela, o navegador usa a fonte do sistema.
-
-## Publicar no GitHub Pages
-
-1. Em **Settings › Pages**, em *Build and deployment*, escolha **Deploy from a branch**.
-2. Selecione a branch `main` e a pasta `/ (root)` e salve.
-3. Em um ou dois minutos o endereço aparece no topo da mesma página.
 
 ## O que ainda não existe (próximas etapas)
 
