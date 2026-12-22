@@ -194,3 +194,9 @@ code{font-size:13px;background:var(--soft);border-radius:4px;padding:1px 5px}
 @media (prefers-reduced-motion:reduce){.prog i{transition:none}.prog.indef i{animation:none;width:100%!important;opacity:.5}}
 /* escurece também o painel lateral, para o modal não se misturar com ele */
 .modal.on{box-shadow:0 0 0 100vmax rgba(31,35,40,.4),0 12px 40px rgba(0,0,0,.25)}
+
+/* dados lidos dos arquivos */
+.selo{display:inline-block;font-size:12px;line-height:1.5;padding:0 7px;border-radius:9px;background:#E3F1EF;color:var(--acc-d);white-space:nowrap}
+.trecho{border:1px solid var(--line);border-left:3px solid #D97706;border-radius:6px;padding:12px 14px;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.trecho mark{background:#FEF3C7;padding:1px 2px}
+.envl .btn.link{text-align:left}

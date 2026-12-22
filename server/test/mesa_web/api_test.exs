@@ -93,6 +93,40 @@ defmodule MesaWeb.ApiTest do
     assert get(conn, "/api/arquivos/nada") |> json_response(404)
   end
 
+  test "lê os arquivos, encaixa pelo conteúdo e refaz a análise ao mudar de estande", %{
+    conn: conn
+  } do
+    planta = "PLANTA BAIXA\nAUTOR: Arq. Ana Lima\nCAU A12345-6\n"
+
+    post(conn, "/api/arquivos", %{
+      "arquivos" => [
+        upload("final.txt", planta <> "PROJETO: Estande 126"),
+        upload("sem_numero.txt", planta)
+      ]
+    })
+
+    Mesa.Leitor.processar()
+    r = conn |> sinc(%{desde: 0}) |> json_response(200)
+    m = r["mudancas"]
+    assert %{"alertas" => [%{"k" => "rrt"}]} = m["est:126"]
+    assert [%{"nm" => "sem_numero.txt"}] = for({"pend:" <> _, %{} = p} <- m, do: p)
+
+    {k, doc} = Enum.find(m, fn {k, v} -> k =~ "doc:" and v["nm"] == "sem_numero.txt" end)
+    # O navegador muda o estande, mas não o resultado da leitura.
+    novo = Map.merge(doc, %{"n" => 130, "tipo" => "rrt"})
+    r = conn |> sinc(%{desde: r["rev"], mudancas: %{k => novo}}) |> json_response(200)
+    assert %{"n" => 130, "tipo" => "planta"} = r["mudancas"][k]
+    assert %{"alertas" => [%{"k" => "rrt"}]} = r["mudancas"]["est:130"]
+
+    r =
+      conn
+      |> sinc(%{desde: r["rev"], mudancas: %{k => %{novo | "n" => nil}}})
+      |> json_response(200)
+
+    assert Map.fetch!(r["mudancas"], "est:130") == nil
+    assert conn |> sinc(%{desde: 0, mudancas: %{"est:101" => %{}}}) |> json_response(422)
+  end
+
   test "avisa o navegador aberto quando o banco foi trocado", %{conn: conn} do
     velho = %{epoca: "outra", desde: 9, mudancas: %{"al:2" => %{}}}
     assert %{"reiniciado" => true} = conn |> sinc(velho) |> json_response(200)

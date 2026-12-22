@@ -4,7 +4,7 @@ defmodule Mesa.Arquivos do
   duplicados e encaixa no estande pelo número no caminho ou no nome.
   """
   import Ecto.Query
-  alias Mesa.{Registros, Repo, Zip}
+  alias Mesa.{Leitor, Registros, Repo, Zip}
 
   @estandes 101..140
 
@@ -17,7 +17,7 @@ defmodule Mesa.Arquivos do
         {mudancas, resumo} =
           Enum.reduce(
             preparados,
-            {%{}, %{recebidos: 0, duplicados: 0, pendentes: 0, erros: []}},
+            {%{}, %{recebidos: 0, duplicados: 0, pendentes: 0, erros: [], ids: []}},
             fn
               {:erro, nome, msg}, {m, r} -> {m, %{r | erros: r.erros ++ ["#{nome}: #{msg}"]}}
               {tipo, envio, itens}, acc -> registrar(tipo, envio, itens, quem, acc)
@@ -28,6 +28,7 @@ defmodule Mesa.Arquivos do
         resumo
       end)
 
+    Leitor.acordar()
     resumo
   end
 
@@ -96,9 +97,9 @@ defmodule Mesa.Arquivos do
   end
 
   defp dir, do: Application.fetch_env!(:mesa, :uploads_dir)
-  defp destino(sha), do: Path.join([dir(), String.slice(sha, 0, 2), sha])
+  def destino(sha), do: Path.join([dir(), String.slice(sha, 0, 2), sha])
 
-  defp temp_dir do
+  def temp_dir do
     tmp = Path.join(dir(), "tmp")
     File.mkdir_p!(tmp)
     tmp
@@ -160,7 +161,8 @@ defmodule Mesa.Arquivos do
        resumo
        | recebidos: resumo.recebidos + total,
          duplicados: resumo.duplicados + dups,
-         pendentes: resumo.pendentes + length(pends)
+         pendentes: resumo.pendentes + length(pends),
+         ids: resumo.ids ++ Enum.map(docs, & &1.id)
      }}
   end
 
@@ -174,6 +176,7 @@ defmodule Mesa.Arquivos do
       tam: item.tamanho,
       n: estande(item.caminho),
       dup: original != nil,
+      lei: "lendo",
       keep: original
     }
   end
@@ -202,7 +205,7 @@ defmodule Mesa.Arquivos do
   end
 
   # Mesmo formato do frontend: tempo em base 36 na frente, para ordenar por chegada.
-  defp novo_id do
+  def novo_id do
     seq = rem(System.unique_integer([:positive, :monotonic]), 1_000_000)
     ms = System.system_time(:millisecond) |> Integer.to_string(36) |> String.downcase()
     "#{ms}-#{String.pad_leading(to_string(seq), 6, "0")}-#{aleatorio()}"
@@ -211,7 +214,7 @@ defmodule Mesa.Arquivos do
   defp aleatorio, do: Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
 
   # Brasília, sem horário de verão.
-  defp agora do
+  def agora do
     DateTime.utc_now() |> DateTime.add(-3, :hour) |> Calendar.strftime("%d/%m, %H:%M")
   end
 

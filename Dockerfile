@@ -21,7 +21,7 @@ COPY server/config/runtime.exs config/
 RUN mix release
 
 FROM ${DEBIAN}
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 ca-certificates poppler-utils tesseract-ocr tesseract-ocr-por && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 1001 --no-create-home mesa
 WORKDIR /app
 COPY --from=build /app/_build/prod/rel/mesa ./

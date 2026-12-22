@@ -15,6 +15,7 @@ defmodule Mesa.Application do
        repos: Application.fetch_env!(:mesa, :ecto_repos), skip: skip_migrations?()},
       {Phoenix.PubSub, name: Mesa.PubSub},
       MesaWeb.Endpoint
+      | leitor()
     ]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
@@ -25,6 +26,9 @@ defmodule Mesa.Application do
 
   # Tell Phoenix to update the endpoint configuration
   # whenever the application is updated.
+  # Nos testes a leitura é chamada na mão.
+  defp leitor, do: if(Application.get_env(:mesa, :leitor, true), do: [Mesa.Leitor], else: [])
+
   @impl true
   def config_change(changed, _new, removed) do
     MesaWeb.Endpoint.config_change(changed, removed)

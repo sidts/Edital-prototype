@@ -40,7 +40,7 @@
 <script>
   (() => {
     if (window.MC_SERVIDOR) document.querySelector('[data-a=resetDemo]').remove();
-    if (window.MC_SERVIDOR) document.querySelector('.demo').textContent = 'Protótipo com dados iniciais fictícios. Decisões, histórico e arquivos ficam no servidor e são vistos por todos os fiscais.';
+    if (window.MC_SERVIDOR) document.querySelector('.demo').textContent = 'Protótipo com dados iniciais fictícios; nos estandes com arquivos enviados, vale o que foi lido deles. Decisões, histórico e arquivos ficam no servidor e são vistos por todos os fiscais.';
     const s = MC.sessao(); if (!s) return;
     document.getElementById('uNome').textContent = s.nome;
     document.getElementById('uPerfil').textContent = s.perfil + (s.lotacao ? ' · ' + s.lotacao : '');

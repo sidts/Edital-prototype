@@ -26,11 +26,16 @@ O que passa a funcionar de verdade:
 
 - **Dados compartilhados:** decisões, pendências, consultas e histórico ficam num banco SQLite e aparecem para os outros fiscais em poucos segundos. Se dois fiscais mudam o mesmo item, vale a última mudança; o histórico guarda as duas.
 - **Envio de arquivos:** avulsos, pastas e ZIP, até 100 MB por arquivo (um ZIP pode ter até 300 MB e 2.000 arquivos depois de aberto). Duplicados são achados pelo conteúdo, e o estande, pelo número no nome ou na pasta.
+- **Leitura dos arquivos:** o servidor lê PDF, DOCX, TXT e, por OCR, imagens e PDFs escaneados. Tira autor, registro, montadora, CNPJ, expositor, RRT e atividade, encaixa o arquivo pelo estande citado no texto e gera os alertas das regras 1, 4, 5 e 6, cada um com o trecho de origem. São regras fixas, sem IA. As regras 2 e 3 dependem de consulta aos conselhos e ficam para a fiscal.
 - **Consulta de CNPJ:** dados públicos da Receita via BrasilAPI, com cache de 24 horas, na aba Empresas.
+
+Nos estandes com arquivos enviados, os dados lidos substituem os fictícios. Os outros continuam com os dados da demonstração.
+
+Para experimentar, envie a pasta `exemplos/Feira de exemplo`: são 14 arquivos fictícios, com um projeto sem RRT, um RRT só de execução, uma planta escaneada, arquivos sem número no nome e cópias.
 
 ### Na sua máquina
 
-Com Elixir 1.17 ou mais novo:
+Com Elixir 1.17 ou mais novo. Para ler PDF e imagem, instale também `poppler-utils`, `tesseract-ocr` e `tesseract-ocr-por`; a imagem Docker já traz os três.
 
 ```bash
 cd server
@@ -96,6 +101,7 @@ js/app.js         dados fictícios, telas e ações
 js/modo.js        diz se há servidor (o backend responde este arquivo com `true`)
 js/servidor.js    sincronização, envio de arquivos e consulta de CNPJ
 server/           backend Phoenix
+exemplos/         pasta fictícia para testar o envio
 img/favicon.svg
 ```
 
@@ -104,8 +110,8 @@ O frontend não tem dependências nem etapa de build. A única chamada externa �
 ## O que ainda não existe (próximas etapas)
 
 - Perfis de acesso (hoje todas as contas podem tudo) e troca de senha pela tela.
-- Análise dos arquivos (conversão, OCR, leitura de carimbo e logomarca).
+- Leitura de logomarca, de manuscritos e de documentos fora dos formatos mais comuns.
 - Integração com a API do CAU e consulta assistida a CREA e CFT.
-- Importação por link de pasta e leitura do conteúdo dos arquivos enviados.
+- Importação por link de pasta.
 - Envio das fotos da vistoria (ainda simulado).
 - App de vistoria instalável, com sincronização de fotos.

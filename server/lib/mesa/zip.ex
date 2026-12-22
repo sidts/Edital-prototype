@@ -14,6 +14,17 @@ defmodule Mesa.Zip do
     end
   end
 
+  @doc "Lê um único arquivo de dentro do ZIP para a memória."
+  def ler(path, nome, temp_dir, limite) do
+    with {:ok, entradas} <- listar(path),
+         {_, _, _} = entrada <- List.keyfind(entradas, nome, 0, {:error, "não encontrado"}),
+         {:ok, [%{tmp: tmp}]} <- extrair(path, [entrada], temp_dir, limite) do
+      conteudo = File.read!(tmp)
+      File.rm!(tmp)
+      {:ok, conteudo}
+    end
+  end
+
   defp listar(path) do
     case :zip.list_dir(String.to_charlist(path)) do
       {:ok, lista} ->

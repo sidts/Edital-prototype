@@ -11,6 +11,7 @@ config :mesa, Mesa.Repo,
   pool: Ecto.Adapters.SQL.Sandbox
 
 config :mesa,
+  leitor: false,
   site_dir: Path.expand("../..", __DIR__),
   uploads_dir: Path.join(System.tmp_dir!(), "mesa_test_uploads"),
   cnpj_req: [plug: {Req.Test, Mesa.Cnpj}, retry: false]

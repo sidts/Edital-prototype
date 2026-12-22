@@ -21,10 +21,14 @@ MC.servidor = (() => {
 
   const paraMapa = () => {
     const s = app.state, m = new Map(), por = (k, v) => m.set(k, canon(v));
-    app.AL.forEach(a => por('al:' + a.id, { status: a.status, just: a.just }));
+    /* O estado inicial do que nasceu da leitura não é enviado: apagaria a decisão de outro fiscal
+       que ainda não chegou aqui. */
+    const novo = (k, padrao) => padrao && !confirmado.has(k);
+    new Set([...app.ALF, ...app.AL]).forEach(a => novo('al:' + a.id, a.real && a.status === 'aberto') || por('al:' + a.id, { status: a.status, just: a.just }));
     app.ST.forEach(x => por('st:' + x.n, { conf: x.conf, notif: !!x.notif }));
-    app.COMP.forEach(c => por('comp:' + c.id, { fiscal: c.fiscal }));
+    app.COMP.forEach(c => novo('comp:' + c.id, c.real && c.fiscal === 'A definir') || por('comp:' + c.id, { fiscal: c.fiscal }));
     Object.entries(s.assist).forEach(([k, v]) => por('assist:' + k, v));
+    Object.entries(s.est).forEach(([n, v]) => por('est:' + n, v));
     s.rules.forEach(r => por('rule:' + hash(r), { t: r }));
     s.log.forEach(l => { if (!l[3]) l[3] = novoId(); por('log:' + l[3], { l: l.slice(0, 3) }); });
     Object.entries(LISTAS).forEach(([p, lista]) => s[lista].forEach(x => {
@@ -32,6 +36,8 @@ MC.servidor = (() => {
       if (!x.id) x.id = novoId();
       por(p + ':' + x.id, semId(x));
     }));
+    /* decisões de alertas e empresas que não estão na tela agora continuam valendo */
+    confirmado.forEach((v, k) => { if (/^(al|comp):/.test(k) && !m.has(k)) m.set(k, v); });
     return m;
   };
 
@@ -42,17 +48,19 @@ MC.servidor = (() => {
       (g[p] = g[p] || []).push([chave.slice(i + 1), JSON.parse(txt)]);
     });
     const ordem = (a, b) => a[0] < b[0] ? -1 : 1, lista = p => (g[p] || []).sort(ordem);
-    lista('al').forEach(([id, v]) => { const a = app.AL.find(x => x.id === +id); if (a) Object.assign(a, v); });
+    const proc = s.files.filter(f => f.st === 'proc');
+    Object.entries(LISTAS).forEach(([p, nome]) => { s[nome] = lista(p).map(([id, v]) => ({ ...v, id })); });
+    s.files = [...proc, ...s.files.reverse()];
+    s.est = Object.fromEntries(lista('est'));
+    app.derivar();
+    lista('al').forEach(([id, v]) => { const a = [...app.ALF, ...app.AL].find(x => String(x.id) === id); if (a) Object.assign(a, v); });
     lista('st').forEach(([n, v]) => { const x = app.ST.find(y => y.n === +n); if (x) Object.assign(x, v); });
     lista('comp').forEach(([id, v]) => { const c = app.COMP.find(x => x.id === id); if (c) Object.assign(c, v); });
     s.assist = Object.fromEntries(lista('assist'));
     s.rules = lista('rule').map(([, v]) => v.t);
     s.log = lista('log').map(([id, v]) => [...v.l, id]).reverse();
-    const proc = s.files.filter(f => f.st === 'proc');
-    Object.entries(LISTAS).forEach(([p, nome]) => { s[nome] = lista(p).map(([id, v]) => ({ ...v, id })); });
-    s.files = [...proc, ...s.files.reverse()];
     recalcular();
-    app.retri();
+    app.derivar();
   };
 
   const recalcular = () => {

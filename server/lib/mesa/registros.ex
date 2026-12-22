@@ -23,7 +23,7 @@ defmodule Mesa.Registros do
       if epoca_cliente not in [nil, atual] do
         {:ok, %{epoca: atual, reiniciado: true}}
       else
-        if mudancas != %{}, do: {:ok, _} = Repo.transaction(fn -> gravar(mudancas) end)
+        if mudancas != %{}, do: {:ok, _} = Repo.transaction(fn -> gravar_do_cliente(mudancas) end)
         {rev, novas} = desde(desde)
         {:ok, %{epoca: atual, rev: rev, mudancas: novas}}
       end
@@ -42,6 +42,32 @@ defmodule Mesa.Registros do
     inserir(logs, on_conflict: :nothing)
     inserir(outros, on_conflict: {:replace, [:valor, :rev]}, conflict_target: :chave)
     rev
+  end
+
+  def buscar(chave) do
+    json = Repo.one(from r in "registros", where: r.chave == ^chave, select: r.valor)
+    json && Jason.decode!(json)
+  end
+
+  def por_prefixo(prefixo) do
+    from(r in "registros", where: like(r.chave, ^(prefixo <> "%")), select: {r.chave, r.valor})
+    |> Repo.all()
+    |> Enum.map(fn {k, v} -> {k, Jason.decode!(v)} end)
+  end
+
+  # Do documento, o navegador só pode mudar o estande; o resto vem da leitura.
+  defp gravar_do_cliente(mudancas) do
+    {docs, outras} = Map.split_with(mudancas, fn {k, _} -> String.starts_with?(k, "doc:") end)
+
+    docs =
+      for {k, %{"n" => n}} <- docs,
+          n == nil or n in 101..140,
+          atual = buscar(k),
+          into: %{},
+          do: {k, Map.put(atual, "n", n)}
+
+    gravar(Map.merge(outras, docs))
+    if docs != %{}, do: Mesa.Estandes.recalcular()
   end
 
   defp inserir(linhas, opts) do

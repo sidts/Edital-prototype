@@ -57,24 +57,27 @@ const COMPRULES=[
  ['nexo',2,'cri','Montadora sem registro',(c,k)=>`${c.nome}: CNAE 7111-1/00 (arquitetura), sem registro no CAU nem no CREA-SP. A mesma empresa atua em ${k} estandes.`],
  ['xyz',3,'duv','Responsável técnico inativo (a confirmar)',(c,k)=>`${c.nome} tem registro no CAU, mas o responsável técnico consta como inativo. A situação do RT depende do que a API do CAU trouxer; até lá, confirmar na consulta. Atua em ${k} estandes.`]];
 COMPRULES.forEach(([id,rule,sev,tit,ev])=>{const c=COMP.find(x=>x.id===id),sts=ST.filter(s=>s.mont===id);
- sts.forEach(s=>AL.push({id:++AID,n:s.n,rule,sev,tit,ev:ev(c,sts.length),emp:id,status:'aberto',just:'',time:'hoje, 09:'+String(8+AID*2).padStart(2,'0')}))});
+ sts.forEach(s=>AL.push({id:++AID,n:s.n,rule,sev,tit,ev:ev(c,sts.length),evf:ev,emp:id,status:'aberto',just:'',time:'hoje, 09:'+String(8+AID*2).padStart(2,'0')}))});
 const ALn=n=>AL.filter(a=>a.n===n);
 const SEV={cri:2,duv:1,reg:0};
 const retri=()=>ST.forEach(s=>{const al=ALn(s.n).filter(a=>a.status!=='descartado');s.tri=al.reduce((m,a)=>SEV[a.sev]>SEV[m]?a.sev:m,'reg')});
 retri();
 /* status do fluxo por unidade (etapa 11) */
 const stOf=s=>{const al=ALn(s.n),open=al.some(a=>a.status==='aberto'),acc=al.some(a=>a.status==='aceito');
- if(s.notif)return 'Notificado';if(s.conf==='ok')return 'Concluído';if(!s.pasta&&open)return 'Com pendência';if(open||acc)return 'Em análise';return 'Recebido'};
+ if(s.notif)return 'Notificado';if(s.conf==='ok'&&!open)return 'Concluído';if(!s.pasta&&open)return 'Com pendência';if(open||acc)return 'Em análise';return 'Recebido'};
 const ST_COR={'Recebido':'#6B7280','Em análise':'#D97706','Com pendência':'#DC2626','Notificado':'#2563EB','Concluído':'#059669'};
 /* consultas às bases, com evidência */
 const CNAE=id=>id==='nexo'?'7111-1/00 · Serviços de arquitetura':'7319-0/01 · Criação de estandes para feiras';
 const consOf=s=>{const c=COMP.find(x=>x.id===s.mont),rows=[];
+ if(s.real){if(s.autor!=='—'||s.reg!=='—')rows.push({k:'cau-pf',fonte:/CREA/i.test(s.reg)?'CREA · profissional':'CAU · profissional',modo:'Assistida',q:[s.autor,s.reg].filter(x=>x!=='—').join(' · '),assist:true});
+  if(s.mont!==SEMMONT)rows.push({k:'cau-pj',fonte:'CAU ou CREA · empresa',modo:'Assistida',q:c.nome+(c.cnpj!=='—'?' · '+c.cnpj:''),assist:true})}
+ else{
  if(s.pasta)rows.push({k:'cau-pf',fonte:'CAU · profissional',modo:'Automática',q:s.autor,resp:s.sit,quando:'hoje, 09:08'});
  rows.push({k:'cau-pj',fonte:'CAU · empresa',modo:'Automática',q:c.nome,resp:/CAU/.test(c.reg)?c.reg:'Sem registro no CAU',quando:'hoje, 09:08'});
  rows.push({k:'rfb',fonte:'Receita · CNPJ',modo:'Automática',q:c.cnpj,resp:'Ativa · CNAE '+CNAE(c.id)+' · sede '+c.uf,quando:'hoje, 09:09'});
  if(!/CAU/.test(c.reg)&&c.uf==='SP')rows.push({k:'crea-sp',fonte:'CREA-SP · empresa',modo:'Automática',q:c.cnpj,resp:/CREA-SP ativo/.test(c.reg)?'Registro ativo':'Sem registro',quando:'hoje, 09:10'});
  if(c.uf!=='SP')rows.push({k:'crea-'+c.uf.toLowerCase(),fonte:'CREA-'+c.uf+' · empresa',modo:'Assistida',q:c.cnpj,assist:true});
- if(s.n===127)rows.push({k:'cft',fonte:'CFT · profissional',modo:'Assistida',q:s.autor,assist:true});
+ if(s.n===127)rows.push({k:'cft',fonte:'CFT · profissional',modo:'Assistida',q:s.autor,assist:true})}
  return rows.map(r=>{const key=s.n+':'+r.k,a=state.assist[key];if(r.assist){r.key=key;if(a)Object.assign(r,{resp:a.resp+(a.obs?' · '+a.obs:''),quando:a.quando,quem:a.quem,cap:a.file,arq:a.arq})}else{r.cap='captura_'+r.k+'_'+s.n+'.png'}return r})};
 /* duplicados removidos na normalização (etapa 2) */
 const DUPS=[
@@ -93,12 +96,31 @@ const state={
   pend:[{nm:'anotacoes_montadora.txt',path:'Arquivos soltos/anotacoes_montadora.txt',k:'txt',sug:null},
         {nm:'termo_assinado.docx',path:'Documentos recebidos/termo_assinado.docx',k:'doc',sug:126},
         {nm:'planta_final.pdf',path:'Projetos/planta_final.pdf',k:'pdf',sug:null}],
-  rules:[],docs:[],
+  rules:[],docs:[],est:{},
   camps:[{nome:'Feira Fictícia 2027',tipo:'Evento',org:'Expo Exemplo S.A.',local:'São Paulo Expo',datas:'18–21 mar, 2027',n:40,last:'hoje, 09:42'}],
   log:[['hoje, 09:02','Sistema','Campanha Feira Fictícia 2027 criada com conjunto de teste'],['hoje, 09:04','Marina Alves','Recebido ZIP do pendrive (131 arquivos)'],['hoje, 09:05','Marina Alves','Recebido link do Drive (51 arquivos)'],['hoje, 09:07','Sistema','184 arquivos processados · 22 duplicados · 3 sem unidade'],['hoje, 09:08','Sistema','Consultas simuladas: 40 ao CAU, 12 à Receita'],['hoje, 09:10','Sistema','Consultas automáticas ao CREA-SP: 4 · consultas assistidas pendentes: CREA-RS (3), CFT (1)'],['hoje, 09:12','Sistema',AL.length+' alertas gerados pelas 6 regras ('+AL.filter(a=>a.emp).length+' vêm de regra da empresa e valem para todos os estandes dela)']],
   assist:{},uq:'',uf:'todas',us:1,sel:new Set(),tab:'pend',offline:false,queue:[],vst:112,vres:null,pt:null
 };
 state.log.reverse();
+
+/* ---------- estandes com arquivos lidos ----------
+   Quando o servidor leu arquivos de um estande, valem os dados lidos no lugar dos fictícios. */
+const SEMMONT='r-nao-identificada',STO=ST.map(s=>({...s})),ALF=[...AL],COMPF=[...COMP],alReal={},compReal={};
+const chaveN=t=>t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const empresaDe=(nome,cnpj)=>{
+ const c=nome&&COMPF.find(c=>[c.nome,...c.vars].some(v=>chaveN(v)===chaveN(nome)));if(c)return c;
+ const id=nome?'r-'+chaveN(nome).slice(0,40):SEMMONT;
+ return compReal[id]=Object.assign(compReal[id]||{id,fiscal:'A definir'},{nome:nome||'Não identificada',vars:[],cnpj:cnpj||'—',reg:'A consultar',uf:'—',real:true})};
+const derivar=()=>{const usadas=new Set(),reais=[];
+ ST.forEach((s,i)=>{const e=state.est[s.n],{exp,mont,montNome,autor,reg,pasta,rrt,sit}=STO[i];Object.assign(s,{exp,mont,montNome,autor,reg,pasta,rrt,sit,real:null});if(!e)return;
+  const v=k=>(e.campos.find(c=>c.k===k)||{}).v,c=empresaDe(v('montadora'),v('cnpj')),tem=k=>e.alertas.some(a=>a.k===k);usadas.add(c);
+  Object.assign(s,{real:e,exp:v('expositor')||exp,mont:c.id,montNome:v('montadora')||c.nome,autor:v('autor')||'—',reg:v('registro')||'—',pasta:true,sit:v('registro')?'A consultar':'—',
+   rrt:tem('rrt')?'Não':tem('atividade')||tem('estande')||tem('profissional')?'Divergente':state.docs.some(d=>d.n===s.n&&(d.tipo==='rrt'||d.tipo==='art'))?'Sim':'—'});
+  e.alertas.forEach(a=>{const id=s.n+'-'+a.k;reais.push(alReal[id]=Object.assign(alReal[id]||{id,status:'aberto',just:'',emp:null,real:true},{n:s.n,rule:a.rule,sev:a.sev,tit:a.tit,ev:a.ev}))})});
+ COMP.splice(0,COMP.length,...COMPF,...[...usadas].filter(c=>c.real));
+ AL.splice(0,AL.length,...ALF.filter(a=>{const s=S(a.n);return !s.real||(a.emp&&a.emp===s.mont)}),...reais);
+ AL.forEach(a=>{if(a.evf)a.ev=a.evf(COMP.find(c=>c.id===a.emp),AL.filter(x=>x.emp===a.emp).length)});
+ retri()};
 
 /* ---------- persistência local (só neste navegador) ---------- */
 const DADOS='mc_dados_v1';
@@ -192,9 +214,10 @@ const motivo=s=>{const t=[...new Set(ALn(s.n).filter(a=>a.status!=='descartado')
 const triRow=s=>`<tr class="click" data-a="stand" data-n="${s.n}"><td class="num"><b>${s.n}</b></td><td>${esc(s.exp)}<br><span class="mut">${esc(s.montNome)}</span></td><td>${motivo(s)}</td><td class="hide-sm">${stOf(s)}${s.pasta?'':'<br><span class="mut">só foto da vistoria</span>'}</td><td class="r"><button class="btn sm" data-a="stand" data-n="${s.n}">Abrir</button></td></tr>`;
 const triTbl=list=>list.length?`<div class="scroll"><table class="tri"><colgroup><col style="width:64px"><col style="width:30%"><col><col class="hide-sm" style="width:20%"><col style="width:88px"></colgroup><thead><tr><th class="num">Nº</th><th>Expositor e montadora</th><th>Motivo</th><th class="hide-sm">Status</th><th></th></tr></thead><tbody>${list.map(triRow).join('')}</tbody></table></div>`:'<p class="empty">Nenhum estande.</p>';
 
+const selo=s=>s.real?'<span class="selo">lido dos arquivos</span>':'';
 const kCard=s=>{const al=ALn(s.n).filter(a=>a.status!=='descartado'),t=[...new Set(al.map(a=>a.tit))],st=stOf(s);
-return `<button class="kcard" data-a="stand" data-n="${s.n}"><span><b>${s.n}</b> ${esc(s.exp)}</span><span class="mut kmont">${esc(s.montNome)}</span><span class="kmot">${t.map(esc).join('<br>')}</span>${st!=='Em análise'?`<span class="kst">${st}${s.pasta?'':' · só foto'}</span>`:''}</button>`};
-const kReg=s=>`<button class="kcard krow" data-a="stand" data-n="${s.n}"><span><b>${s.n}</b> ${esc(s.exp)}</span><span class="mut">${s.conf==='ok'?'Confirmado':s.notif?'Notificado':''}</span></button>`;
+return `<button class="kcard" data-a="stand" data-n="${s.n}"><span><b>${s.n}</b> ${esc(s.exp)} ${selo(s)}</span><span class="mut kmont">${esc(s.montNome)}</span><span class="kmot">${t.map(esc).join('<br>')}</span>${st!=='Em análise'?`<span class="kst">${st}${s.pasta?'':' · só foto'}</span>`:''}</button>`};
+const kReg=s=>`<button class="kcard krow" data-a="stand" data-n="${s.n}"><span><b>${s.n}</b> ${esc(s.exp)} ${selo(s)}</span><span class="mut">${s.conf==='ok'?'Confirmado':s.notif?'Notificado':''}</span></button>`;
 V.estandes=()=>{const by=t=>ST.filter(s=>s.tri===t).sort((a,b)=>a.n-b.n),regs=by('reg'),abertos=regs.filter(s=>s.conf!=='ok'&&!s.notif),p=state.pend.length;
 const seg=`<div class="seg" role="group" aria-label="Modo de visualização"><button data-a="mode" data-m="triagem" aria-pressed="${state.mode==='triagem'}">Triagem</button><button data-a="mode" data-m="planilha" aria-pressed="${state.mode==='planilha'}">Planilha</button></div>`;
 if(state.mode==='planilha')return campHead('estandes')+planilha(seg);
@@ -212,7 +235,7 @@ rows.sort((a,b)=>(a.n-b.n)*state.us);
 const opts=[['todas','Todos'],['cri','Críticos'],['duv','Dúvidas'],['reg','Regulares'],['sempasta','Sem pasta'],['st:Recebido','Recebidos'],['st:Em análise','Em análise'],['st:Com pendência','Com pendência'],['st:Notificado','Notificados'],['st:Concluído','Concluídos']];
 return `<div class="toolbar">${seg}<label for="uq" class="mut" style="position:absolute;left:-9999px">Buscar</label><input id="uq" placeholder="Buscar estande, expositor, empresa ou autor" value="${esc(state.uq)}"><label for="uf" style="position:absolute;left:-9999px">Filtrar</label><select id="uf">${opts.map(o=>`<option value="${o[0]}"${state.uf===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select><button class="btn" data-a="sort">Nº ${state.us>0?'crescente':'decrescente'}</button><button class="btn" data-a="csv">Exportar CSV</button></div>
 <div class="scroll" style="margin-top:12px"><table><thead><tr><th class="num">Nº</th><th>Expositor</th><th>Montadora</th><th>Autor do projeto</th><th>RRT de projeto</th><th>Registro do autor</th><th>Triagem</th><th>Status</th></tr></thead><tbody>
-${rows.length?rows.map(s=>`<tr class="click" data-a="stand" data-n="${s.n}"><td class="num"><b>${s.n}</b></td><td>${esc(s.exp)}</td><td>${esc(s.montNome)}</td><td>${esc(s.autor)}</td><td${s.rrt==='Não'?' class="t-cri"':s.rrt==='Divergente'?' class="t-duv"':''}>${s.rrt}</td><td${s.sit!=='Ativo'&&s.sit!=='—'?' class="t-cri"':''}>${s.sit}</td><td>${sev(s.tri)}</td><td>${stOf(s)}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">Nenhum estande encontrado.</td></tr>'}
+${rows.length?rows.map(s=>`<tr class="click" data-a="stand" data-n="${s.n}"><td class="num"><b>${s.n}</b></td><td>${esc(s.exp)}</td><td>${esc(s.montNome)}</td><td>${esc(s.autor)}</td><td${s.rrt==='Não'?' class="t-cri"':s.rrt==='Divergente'?' class="t-duv"':''}>${s.rrt}</td><td${s.sit!=='Ativo'&&s.sit!=='—'&&s.sit!=='A consultar'?' class="t-cri"':''}>${s.sit}</td><td>${sev(s.tri)}</td><td>${stOf(s)}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">Nenhum estande encontrado.</td></tr>'}
 </tbody></table></div>`};
 
 V.empresas=()=>campHead('empresas')+(SRV?'<div class="toolbar"><button class="btn" data-a="cnpj">Consultar CNPJ na Receita</button></div>':'')+`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Empresa</th><th>Registro</th><th class="num">Estandes</th><th>Alertas em aberto</th><th class="hide-sm">Fiscal responsável</th></tr></thead><tbody>
@@ -255,7 +278,7 @@ ${SRV?'<p style="margin-top:8px"><button class="btn sm" type="button" id="pastaB
 <section><h3>Recebidos nesta sessão</h3><div class="files">${state.files.length?state.files.map((f,i)=>`<div><span class="nm"><b>${esc(f.nm)}</b><br><span class="mut">${esc(f.sub)}</span></span><span>${f.st==='proc'?'<span class="mut">processando…</span>':f.st==='pend'?'<span class="t-duv">sem estande</span>':esc(f.dest)}</span></div>`).join(''):'<p class="empty">Nenhum arquivo nesta sessão.</p>'}</div></section>`};
 
 /* ---------- painel do estande ---------- */
-const docPrev=(f,s,n)=>{const hl='fill="#FEF3C7" stroke="#D97706" stroke-width="2"',ff='font-family="Inter,sans-serif"',box='style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff"';
+const docPrev=(f,s,n)=>{if(f[6]==='real')return `<div class="trecho"><p>${esc(f[4]).replace(esc(f[1]),m=>`<mark>${m}</mark>`)}</p></div><p style="margin-top:8px"><a class="btn sm" href="${MC.servidor.arquivo(f[7])}">Baixar o arquivo</a></p>`;const hl='fill="#FEF3C7" stroke="#D97706" stroke-width="2"',ff='font-family="Inter,sans-serif"',box='style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff"';
  if(f[2]==='—')return `<p class="note">Nenhum RRT de projeto entre os documentos da pasta deste estande.</p>`;
  if(f[6]==='car'){const reg=f[0]==='Nº de registro';
   return `<svg viewBox="0 0 400 290" role="img" aria-label="Prancha fictícia do estande ${n}, com o carimbo destacado" ${box}><rect x="8" y="8" width="384" height="274" fill="none" stroke="#374151" stroke-width="1.5"/>
@@ -269,32 +292,34 @@ const docPrev=(f,s,n)=>{const hl='fill="#FEF3C7" stroke="#D97706" stroke-width="
  return `<svg viewBox="0 0 400 290" role="img" aria-label="Documento fictício com o trecho de origem destacado" ${box}><text x="24" y="36" font-size="11" font-weight="600" ${ff} fill="#1F2328">${tit}</text><path d="M24 62H376M24 80H330M24 98H360" stroke="#E5E7EB" stroke-width="7"/><rect x="20" y="112" width="360" height="24" ${hl}/><text x="28" y="128" font-size="9.5" ${ff} fill="#713F12">${esc(f[4])}</text><path d="M24 156H370M24 174H300M24 192H350M24 210H260" stroke="#E5E7EB" stroke-width="7"/><path d="M230 258H370" stroke="#9CA3AF"/><text x="300" y="272" font-size="8" text-anchor="middle" ${ff} fill="#6B7280">assinatura</text></svg>`};
 
 /* arquivos realmente enviados ao servidor */
-const docsEnv=n=>{const ds=state.docs.filter(d=>d.n===n);return ds.length?`<section><h3>Arquivos enviados (${ds.length})</h3><p class="mut" style="font-size:14px;margin-bottom:6px">Guardados no servidor. O conteúdo ainda não é analisado: os alertas acima vêm dos dados fictícios.</p><ul class="check">${ds.map(d=>`<li><span><a href="${MC.servidor.arquivo(d.id)}">${esc(d.nm)}</a><br><span class="mut" style="font-size:13px">${esc(d.path)}</span></span><span class="mut">${d.dup?'cópia':''}</span></li>`).join('')}</ul></section>`:''};
+const TIPOS={planta:'Planta',rrt:'RRT',art:'ART',termo:'Termo',outro:'Outro documento'};
+const leitura=d=>({ok:TIPOS[d.tipo],ocr:TIPOS[d.tipo]+' (OCR)',lendo:'lendo…',vazio:'sem texto legível',nao_suportado:'formato não lido'})[d.lei]||'não foi possível ler';
+const docsEnv=n=>{const ds=state.docs.filter(d=>d.n===n);return ds.length?`<section><h3>Arquivos enviados (${ds.length})</h3><p class="mut" style="font-size:14px;margin-bottom:6px">Guardados no servidor. Os dados e alertas deste estande vêm da leitura deles.</p><ul class="check">${ds.map(d=>`<li><span><a href="${MC.servidor.arquivo(d.id)}">${esc(d.nm)}</a><br><span class="mut" style="font-size:13px">${esc(d.path)}</span></span><span class="mut">${leitura(d)}${d.dup?' · cópia':''}</span></li>`).join('')}</ul></section>`:''};
 const standDrawer=(n,fsel)=>{const s=S(n),c=COMP.find(x=>x.id===s.mont),al=ALn(n).sort((a,b)=>SEV[b.sev]-SEV[a.sev]),fi=fsel??0;
-const docs=s.pasta?[['planta_estande_'+n+'.pdf','Prancha'],['apresentacao_'+n+'.pdf','Slide'],...(s.rrt!=='Não'?[['rrt_'+n+'.pdf',s.rrt==='Divergente'?'RRT de execução':'RRT de projeto']]:[]),['termo_'+n+'.docx','Termo de responsabilidade']]:[];
-const fields=s.pasta?[['Autor do projeto',s.autor,'planta_estande_'+n+'.pdf','p. 1, carimbo','Arq. '+s.autor+' · CAU '+s.reg,n===106?'média':'alta','car'],['Nº de registro',s.reg,'planta_estande_'+n+'.pdf','p. 1, carimbo','CAU '+s.reg,'alta','car'],['Logomarca','Studio '+s.autor.split(' ')[1],'apresentacao_'+n+'.pdf','p. 1, logomarca','STUDIO '+s.autor.split(' ')[1].toUpperCase(),'média','logo'],['Montadora',s.montNome,'termo_'+n+'.docx','p. 1, linha 4','Montadora responsável: '+s.montNome+' · CNPJ '+c.cnpj,'alta','txt'],['RRT de projeto',s.rrt==='Não'?'Não encontrado':s.rrt==='Divergente'?'Execução (diverge)':'SI'+(n*1913)+'I00CT001',s.rrt==='Não'?'—':'rrt_'+n+'.pdf','p. 1','Modalidade: '+(s.rrt==='Divergente'?'Execução':'Projeto'),'alta','txt']]:[];
+const docs=s.pasta&&!s.real?[['planta_estande_'+n+'.pdf','Prancha'],['apresentacao_'+n+'.pdf','Slide'],...(s.rrt!=='Não'?[['rrt_'+n+'.pdf',s.rrt==='Divergente'?'RRT de execução':'RRT de projeto']]:[]),['termo_'+n+'.docx','Termo de responsabilidade']]:[];
+const fields=s.real?s.real.campos.map(c=>[c.rotulo,c.v,c.doc,'p. '+c.pag,c.trecho,c.ocr?'média (OCR)':'alta','real',c.arq]):s.pasta?[['Autor do projeto',s.autor,'planta_estande_'+n+'.pdf','p. 1, carimbo','Arq. '+s.autor+' · CAU '+s.reg,n===106?'média':'alta','car'],['Nº de registro',s.reg,'planta_estande_'+n+'.pdf','p. 1, carimbo','CAU '+s.reg,'alta','car'],['Logomarca','Studio '+s.autor.split(' ')[1],'apresentacao_'+n+'.pdf','p. 1, logomarca','STUDIO '+s.autor.split(' ')[1].toUpperCase(),'média','logo'],['Montadora',s.montNome,'termo_'+n+'.docx','p. 1, linha 4','Montadora responsável: '+s.montNome+' · CNPJ '+c.cnpj,'alta','txt'],['RRT de projeto',s.rrt==='Não'?'Não encontrado':s.rrt==='Divergente'?'Execução (diverge)':'SI'+(n*1913)+'I00CT001',s.rrt==='Não'?'—':'rrt_'+n+'.pdf','p. 1','Modalidade: '+(s.rrt==='Divergente'?'Execução':'Projeto'),'alta','txt']]:[];
 const f=fields[fi];
-const chk=RULES.map((r,i)=>{const a=al.find(x=>x.rule===i+1&&x.status!=='descartado');return [r,a?(a.sev==='cri'?'<span class="t-cri">Divergente</span>':'<span class="t-duv">Verificar</span>'):(!s.pasta&&i!==4?'<span class="mut">Sem dados</span>':'<span class="t-reg">Confere</span>')]});
+const chk=RULES.map((r,i)=>{const a=al.find(x=>x.rule===i+1&&x.status!=='descartado');return [r,a?(a.sev==='cri'?'<span class="t-cri">Divergente</span>':'<span class="t-duv">Verificar</span>'):(s.real&&(i===1||i===2)?'<span class="mut">Depende de consulta</span>':!s.pasta&&i!==4?'<span class="mut">Sem dados</span>':'<span class="t-reg">Confere</span>')]});
 return `<div class="dhead"><div><h2 style="margin:0">Estande ${n} · ${esc(s.exp)}</h2><p class="mut" style="margin-top:2px">${sev(s.tri)} · ${stOf(s)} · montadora ${esc(s.montNome)} · fiscal ${esc(c.fiscal)}</p></div>${X}</div>
 ${al.length?`<section style="margin-top:20px"><h3>Alertas</h3>${al.map(a=>`<div class="alert ${a.sev==='cri'?'t-cri':'t-duv'}"><span class="sev">${esc(a.tit)}</span> <span class="mut" style="font-size:13px">· regra ${a.rule}${a.status!=='aberto'?' · '+a.status:''}</span><p style="font-size:14px;margin-top:2px">${esc(a.ev)}</p>${a.status==='aberto'?(a.emp?`<p style="font-size:14px;margin-top:6px"><span class="mut">Alerta da empresa, vale para todos os estandes dela.</span> <button class="btn link" data-a="comp" data-c="${a.emp}">Decidir no cartão da empresa</button></p>`:`<div class="actions" style="margin-top:8px"><button class="btn sm primary" data-a="dec" data-id="${a.id}" data-d="aceito">Aceitar</button><button class="btn sm danger" data-a="dec" data-id="${a.id}" data-d="descartado">Descartar</button></div>`):`<p class="mut" style="font-size:13px;margin-top:4px">Justificativa: ${esc(a.just)}</p>`}</div>`).join('')}</section>`:''}
-${s.pasta?`<section><h3>Campos extraídos</h3><div class="row2"><div>${fields.map((x,i)=>`<button class="field" data-a="field" data-n="${n}" data-f="${i}" aria-pressed="${i===fi}"><span class="mut" style="font-size:13px">${x[0]} · confiança ${x[5]}</span><br><b style="font-weight:500">${esc(x[1])}</b></button>`).join('')}</div><div><p class="mut" style="font-size:13px;margin-bottom:6px">Origem: ${esc(f[2])}, ${f[3]}</p>${docPrev(f,s,n)}</div></div></section>`:`<section style="margin-top:20px"><p class="note">Sem pasta de documentos. Existe apenas a foto da vistoria deste estande.</p></section>`}
+${s.real&&!f?'<section><h3>Campos extraídos</h3><p class="note">Nenhum dado reconhecido nos arquivos deste estande.</p></section>':s.pasta?`<section><h3>Campos extraídos</h3>${s.real?'<p class="mut" style="font-size:14px;margin-bottom:8px">Lidos dos arquivos enviados, por regras e sem IA externa.</p>':''}<div class="row2"><div>${fields.map((x,i)=>`<button class="field" data-a="field" data-n="${n}" data-f="${i}" aria-pressed="${i===fi}"><span class="mut" style="font-size:13px">${x[0]} · confiança ${x[5]}</span><br><b style="font-weight:500">${esc(x[1])}</b></button>`).join('')}</div><div><p class="mut" style="font-size:13px;margin-bottom:6px">Origem: ${esc(f[2])}, ${f[3]}</p>${docPrev(f,s,n)}</div></div></section>`:`<section style="margin-top:20px"><p class="note">Sem pasta de documentos. Existe apenas a foto da vistoria deste estande.</p></section>`}
 <section><h3>Checklist das 6 infrações</h3><ul class="check">${chk.map(x=>`<li><span>${x[0]}</span>${x[1]}</li>`).join('')}</ul></section>
 ${docsEnv(n)}
-${s.pasta?`<section><h3>Documentos (${docs.length})</h3><ul class="check">${docs.map(d=>`<li><span>${esc(d[0])}</span><span class="mut">${d[1]}</span></li>`).join('')}</ul></section>`:''}
+${s.pasta&&!s.real?`<section><h3>Documentos (${docs.length})</h3><ul class="check">${docs.map(d=>`<li><span>${esc(d[0])}</span><span class="mut">${d[1]}</span></li>`).join('')}</ul></section>`:''}
 <section><h3>Consultas às bases</h3><p class="mut" style="font-size:14px;margin-bottom:6px">Cada consulta guarda data, hora, fonte, resposta e a captura da tela. CREA de outros estados e CFT são consultas assistidas.</p><div class="scroll"><table><thead><tr><th>Fonte</th><th>Consulta</th><th>Resposta</th><th>Quando</th><th></th></tr></thead><tbody>
 ${consOf(s).map(r=>`<tr><td>${esc(r.fonte)}<br><span class="mut" style="font-size:13px">${r.modo}</span></td><td>${esc(r.q)}</td><td>${r.resp?esc(r.resp):'<span class="t-duv">Pendente</span>'}</td><td style="white-space:nowrap">${r.quando?esc(r.quando):'—'}${r.quem?`<br><span class="mut" style="font-size:13px">${esc(r.quem)}</span>`:''}</td><td class="r">${r.resp?`<button class="btn sm" data-a="ev" data-n="${s.n}" data-k="${r.k}">Evidência</button>`:`<button class="btn sm primary" data-a="assist" data-n="${s.n}" data-k="${r.k}">Registrar</button>`}</td></tr>`).join('')}
 </tbody></table></div></section>`};
 
 /* ---------- painel da empresa ---------- */
 const compDrawer=id=>{const c=COMP.find(x=>x.id===id),sts=ST.filter(s=>s.mont===id),al=AL.filter(a=>S(a.n).mont===id),ca=AL.filter(a=>a.emp===id&&a.status==='aberto'),hasAcc=al.some(a=>a.status==='aceito');
-return `<div class="dhead"><div><h2 style="margin:0">${esc(c.nome)}</h2><p class="mut" style="margin-top:2px">CNPJ fictício ${c.cnpj} · sede ${c.uf} · ${esc(c.reg)}${c.vars.length?' · também aparece como '+c.vars.map(esc).join(', '):''}</p></div>${X}</div>
+return `<div class="dhead"><div><h2 style="margin:0">${esc(c.nome)}</h2><p class="mut" style="margin-top:2px">CNPJ ${c.real?'':'fictício '}${esc(c.cnpj)} · sede ${c.uf} · ${esc(c.reg)}${c.vars.length?' · também aparece como '+c.vars.map(esc).join(', '):''}</p></div>${X}</div>
 ${ca.length?`<section style="margin-top:20px"><div class="alert ${ca[0].sev==='cri'?'t-cri':'t-duv'}"><span class="sev">${esc(ca[0].tit)}</span><p style="font-size:14px;margin-top:2px">${esc(ca[0].ev)}</p><p class="mut" style="font-size:14px;margin-top:6px">Vale para ${pl(ca.length,'estande','estandes')} (${ca.map(a=>a.n).join(', ')}). Uma decisão, uma justificativa.</p><div class="actions" style="margin-top:8px"><button class="btn sm primary" data-a="decAll" data-c="${id}" data-d="aceito">Aceitar para ${ca.length}</button><button class="btn sm danger" data-a="decAll" data-c="${id}" data-d="descartado">Descartar para ${ca.length}</button></div></div></section>`:''}
-<section style="margin-top:20px"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><label for="fz" style="font-weight:500">Fiscal responsável</label><select id="fz" data-c="${id}" style="min-height:40px;border:1px solid #C9CDD2;border-radius:6px;padding:6px;background:#fff">${FISC.map(f=>`<option${f===c.fiscal?' selected':''}>${f}</option>`).join('')}</select><button class="btn primary" style="margin-left:auto" data-a="mail" data-c="${id}"${hasAcc?'':' disabled'}>E-mail consolidado</button></div>${hasAcc?'':'<p class="mut" style="font-size:14px;margin-top:6px">Aceite ao menos um alerta desta empresa para gerar o e-mail.</p>'}</section>
+<section style="margin-top:20px"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><label for="fz" style="font-weight:500">Fiscal responsável</label><select id="fz" data-c="${id}" style="min-height:40px;border:1px solid #C9CDD2;border-radius:6px;padding:6px;background:#fff">${(FISC.includes(c.fiscal)?FISC:[c.fiscal,...FISC]).map(f=>`<option${f===c.fiscal?' selected':''}>${f}</option>`).join('')}</select><button class="btn primary" style="margin-left:auto" data-a="mail" data-c="${id}"${hasAcc?'':' disabled'}>E-mail consolidado</button></div>${hasAcc?'':'<p class="mut" style="font-size:14px;margin-top:6px">Aceite ao menos um alerta desta empresa para gerar o e-mail.</p>'}</section>
 <section><h3>Estandes (${sts.length})</h3><div class="scroll"><table><tbody>${sts.map(s=>`<tr class="click" data-a="stand" data-n="${s.n}"><td class="num" style="width:56px"><b>${s.n}</b></td><td>${esc(s.exp)}<br><span class="mut" style="font-size:13px">como “${esc(s.montNome)}”</span></td><td>${sev(s.tri)}</td><td class="hide-sm">${stOf(s)}</td></tr>`).join('')}</tbody></table></div></section>`};
 
 /* ---------- decisões ---------- */
 const redrawer=()=>{if(!dr.classList.contains('on'))return;const y=dr.scrollTop;if(dr.dataset.n)dr.innerHTML=standDrawer(+dr.dataset.n);else if(dr.dataset.c){dr.innerHTML=compDrawer(dr.dataset.c);bindFz()}else if(dr.dataset.v==='entrada'){dr.innerHTML=entradaDrawer();bindEntrada()}dr.scrollTop=y};
-const decide=(ids,d)=>{const as=[].concat(ids).map(i=>AL.find(x=>x.id===i)),a=as[0],many=as.length>1;
+const decide=(ids,d)=>{const as=[].concat(ids).map(i=>AL.find(x=>String(x.id)===String(i))),a=as[0],many=as.length>1;
 openModal(`<div class="dhead"><h2 style="margin:0">${d==='aceito'?'Aceitar':'Descartar'} alerta · ${many?pl(as.length,'estande','estandes'):'estande '+a.n}</h2>${MX}</div>
 <div class="note"><b>${esc(a.tit)}</b><br>${esc(a.ev)}${many?`<br><span class="mut">Estandes: ${as.map(x=>x.n).join(', ')}</span>`:''}</div>
 <label for="just">Justificativa (obrigatória)</label><textarea id="just" rows="3" placeholder="${d==='aceito'?'Ex.: evidência confere com a foto e o carimbo':'Ex.: RRT apresentado no local pela montadora'}"></textarea>
@@ -378,14 +403,24 @@ const confirmarEnvio=itens=>{const p=pastaDe(itens),t=itens.reduce((s,i)=>s+i.fi
  envModal(p?'Enviar a pasta “'+esc(p)+'”?':'Enviar estes arquivos?',`<div class="kv"><span><b>${itens.length}</b> ${itens.length===1?'arquivo':'arquivos'}</span><span><b>${sub}</b> ${sub===1?'pasta':'pastas'}</span><span><b>${tam(t)}</b> no total</span></div><ul class="envl">${itens.slice(0,6).map(i=>`<li><span>${esc(i.caminho||i.file.name)}</span><span class="mut">${tam(i.file.size)}</span></li>`).join('')}</ul>${itens.length>6?`<p class="mut" style="font-size:14px">e mais ${itens.length-6}</p>`:''}<p class="mut" style="font-size:14px">Os arquivos ficam no servidor, visíveis para todos os fiscais.</p>`,'<button class="btn" data-a="mclose">Cancelar</button><button class="btn primary" id="envOk">Enviar</button>');
  $('#envOk').onclick=()=>enviarSrv(itens);$('#envOk').focus()};
 const enviarSrv=async itens=>{const grandes=itens.filter(i=>i.file.size>MAX_ARQ),bons=itens.filter(i=>i.file.size<=MAX_ARQ),erros=grandes.map(i=>i.file.name+': passa de 100 MB');
- const ctl=new AbortController(),p=pastaDe(itens),total=bons.reduce((s,i)=>s+i.file.size,0);let r={recebidos:0,duplicados:0,pendentes:0,erros:[]},falhou='';
+ const ctl=new AbortController(),p=pastaDe(itens),total=bons.reduce((s,i)=>s+i.file.size,0);let r={recebidos:0,duplicados:0,pendentes:0,erros:[],ids:[]},falhou='';
  envModal(p?'Enviando a pasta “'+esc(p)+'”':'Enviando '+pl(bons.length,'arquivo','arquivos'),barra,'<button class="btn" id="envC">Cancelar</button>');travar(true);$('#envC').onclick=()=>ctl.abort();
  const mostrar=(bytes,fase)=>{const b=$('#envB');if(!b)return;const pc=total?Math.min(100,Math.round(bytes/total*100)):0;b.classList.toggle('indef',fase==='org');b.firstElementChild.style.width=pc+'%';b.setAttribute('aria-valuenow',pc);$('#envT').textContent=fase==='org'?'Organizando: procurando duplicados e o estande de cada arquivo…':pc+'% · '+tam(bytes)+' de '+tam(total)};
  mostrar(0);
- try{if(bons.length)await MC.servidor.enviar(bons,{progresso:mostrar,sinal:ctl.signal,parcial:x=>{r.recebidos+=x.recebidos;r.duplicados+=x.duplicados;r.pendentes+=x.pendentes;r.erros.push(...x.erros)}})}
+ try{if(bons.length)await MC.servidor.enviar(bons,{progresso:mostrar,sinal:ctl.signal,parcial:x=>{r.recebidos+=x.recebidos;r.duplicados+=x.duplicados;r.pendentes+=x.pendentes;r.ids.push(...x.ids);r.erros.push(...x.erros)}})}
  catch(e){falhou=e.name==='AbortError'?'Envio cancelado.':'O envio parou: '+e.message}
+/* acompanha a leitura do conteúdo no servidor */
+ const meus=()=>state.docs.filter(d=>r.ids.includes(d.id));let segue=true;
+ if(r.ids.length&&!falhou){const b=$('#envB'),bt=$('#envC');if(bt){bt.textContent='Continuar em segundo plano';bt.onclick=()=>{segue=false}}
+  if(b){b.classList.remove('indef');b.firstElementChild.style.width='0'}
+  const fim=Date.now()+180000;while(segue&&Date.now()<fim){await MC.servidor.mudou();const lidos=meus().filter(d=>d.lei!=='lendo').length;
+   if($('#envB')){$('#envB').firstElementChild.style.width=Math.round(lidos/r.ids.length*100)+'%';$('#envT').textContent='Lendo o conteúdo: '+lidos+' de '+r.ids.length}
+   if(lidos>=r.ids.length)break;await new Promise(ok=>setTimeout(ok,600))}}
  travar(false);r.erros.unshift(...erros);
- envModal(falhou?'Envio não concluído':r.recebidos?'Envio concluído':'Nada foi enviado',`${falhou?`<p class="note">${esc(falhou)}${r.recebidos?' O que já tinha chegado continua salvo.':''}</p>`:''}${r.recebidos?`<div class="envr"><div><b>${r.recebidos}</b><span>${r.recebidos===1?'recebido':'recebidos'}</span></div><div><b class="t-reg">${r.recebidos-r.duplicados-r.pendentes}</b><span>com estande</span></div><div><b>${r.duplicados}</b><span>${r.duplicados===1?'duplicado':'duplicados'}</span></div><div><b class="${r.pendentes?'t-duv':''}">${r.pendentes}</b><span>sem estande</span></div></div>`:''}${r.erros.length?`<p class="t-cri" style="font-size:14px">${r.erros.map(esc).join('<br>')}</p>`:''}`,`${r.pendentes?'<button class="btn" id="envP">Resolver sem estande</button>':''}<button class="btn primary" data-a="mclose">Fechar</button>`);
+ const ds=meus(),lendo=ds.filter(d=>d.lei==='lendo').length,ns=new Set(ds.map(d=>d.n).filter(Boolean)),als=AL.filter(a=>a.real&&a.status==='aberto'&&ns.has(a.n)).sort((a,b)=>SEV[b.sev]-SEV[a.sev]||a.n-b.n);
+ if(ds.length)r.pendentes=ds.filter(d=>!d.n&&!d.dup).length;
+ const comEst=r.recebidos-r.duplicados-r.pendentes;
+ envModal(falhou?'Envio não concluído':r.recebidos?'Envio concluído':'Nada foi enviado',`${falhou?`<p class="note">${esc(falhou)}${r.recebidos?' O que já tinha chegado continua salvo.':''}</p>`:''}${r.recebidos?`<div class="envr"><div><b>${r.recebidos}</b><span>${r.recebidos===1?'recebido':'recebidos'}</span></div><div><b class="t-reg">${comEst}</b><span>com estande</span></div><div><b>${r.duplicados}</b><span>${r.duplicados===1?'duplicado':'duplicados'}</span></div><div><b class="${r.pendentes?'t-duv':''}">${r.pendentes}</b><span>sem estande</span></div></div>`:''}${lendo?`<p class="mut" style="font-size:14px">A leitura de ${pl(lendo,'arquivo','arquivos')} continua no servidor. Os alertas aparecem sozinhos.</p>`:ns.size?`<h3 style="margin:4px 0 0">${als.length?pl(als.length,'alerta encontrado','alertas encontrados')+' em '+pl(new Set(als.map(a=>a.n)).size,'estande','estandes'):'Nenhum alerta em '+pl(ns.size,'estande lido','estandes lidos')}</h3>${als.length?`<ul class="envl">${als.slice(0,5).map(a=>`<li><button class="btn link" data-a="stand" data-n="${a.n}">Estande ${a.n} · ${esc(a.tit)}</button>${sev(a.sev)}</li>`).join('')}</ul>${als.length>5?`<p class="mut" style="font-size:14px">e mais ${als.length-5}</p>`:''}`:''}`:''}${r.erros.length?`<p class="t-cri" style="font-size:14px">${r.erros.map(esc).join('<br>')}</p>`:''}`,`${r.pendentes?'<button class="btn" id="envP">Resolver sem estande</button>':''}<button class="btn primary" data-a="mclose">Fechar</button>`);
  md.dataset.resumo='1';const b=$('#envP');if(b)b.onclick=()=>{closeAll();location.hash='pendencias'};redrawer();rerender()};
 const soltarSrv=async dt=>{envModal('Lendo a pasta',barra,'');travar(true);$('#envB').classList.add('indef');
  let itens;try{itens=(await MC.servidor.soltos(dt,n=>{const t=$('#envT');if(t)t.textContent=pl(n,'arquivo encontrado','arquivos encontrados')})).filter(i=>!LIXO.test(i.caminho||i.file.name))}catch(e){travar(false);closeModal();toast('Não foi possível ler a pasta');return}
@@ -409,7 +444,7 @@ const sentPhoto=r=>{if(!S(r.n).pasta&&!state.pend.some(p=>p.nm==='IMG_vistoria_'
 const syncQ=()=>{const k=state.queue.length;if(k){state.queue.forEach(sentPhoto);log(USER,pl(k,'foto da fila sincronizada','fotos da fila sincronizadas'));toast(pl(k,'foto sincronizada','fotos sincronizadas'));state.queue=[];if(state.vres)state.vres.q=false}rerender()};
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
- if(a==='stand'){e.stopPropagation();dr.dataset.n=el.dataset.n;dr.dataset.c='';dr.dataset.v='';openDrawer(standDrawer(+el.dataset.n))}
+ if(a==='stand'){e.stopPropagation();closeModal();dr.dataset.n=el.dataset.n;dr.dataset.c='';dr.dataset.v='';openDrawer(standDrawer(+el.dataset.n))}
  else if(a==='field'){const y=dr.scrollTop;dr.innerHTML=standDrawer(+el.dataset.n,+el.dataset.f);dr.scrollTop=y}
  else if(a==='comp'){e.stopPropagation();dr.dataset.n='';dr.dataset.c=el.dataset.c;dr.dataset.v='';openDrawer(compDrawer(el.dataset.c));bindFz()}
  else if(a==='entrada')openEntrada();
@@ -421,7 +456,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  else if(a==='resetDemo')resetModal();
  else if(a==='cnpj')cnpjModal();
  else if(a==='mode'){state.mode=el.dataset.m;rerender()}
- else if(a==='dec')decide(+el.dataset.id,el.dataset.d);
+ else if(a==='dec')decide(el.dataset.id,el.dataset.d);
  else if(a==='decAll')decide(AL.filter(x=>x.emp===el.dataset.c&&x.status==='aberto').map(x=>x.id),el.dataset.d);
  else if(a==='batchAll'){const ns=ST.filter(s=>s.tri==='reg'&&s.conf!=='ok'&&!s.notif);ns.forEach(s=>s.conf='ok');log(USER,ns.length+' estandes regulares confirmados em lote');toast(pl(ns.length,'estande confirmado','estandes confirmados'));rerender()}
  else if(a==='sort'){state.us*=-1;rerender()}
@@ -447,5 +482,5 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
 <form id="ncF" style="display:flex;flex-direction:column;gap:10px"><label for="ncT">Tipo</label><select id="ncT"><option>Evento</option><option>Condomínio</option></select><label for="ncN">Nome</label><input id="ncN" required placeholder="Ex.: Feira de Decoração 2027"><label for="ncO">Organizadora ou condomínio</label><input id="ncO" placeholder="Ex.: Organizadora Exemplo"><label for="ncL">Local</label><input id="ncL" placeholder="Ex.: Expo Center Norte"><label for="ncD">Período</label><input id="ncD" placeholder="Ex.: 10 a 13 de junho de 2027"><div class="mfoot"><button class="btn primary">Criar campanha</button></div></form>`);
   $('#ncF').onsubmit=ev=>{ev.preventDefault();const nm=$('#ncN').value.trim();if(!nm)return;state.camps.push({nome:nm,tipo:$('#ncT').value,org:$('#ncO').value.trim()||'—',local:$('#ncL').value.trim()||'—',datas:$('#ncD').value.trim()||'—',n:0,last:now()});log(USER,'Campanha criada: '+nm);toast('Campanha criada');closeModal();rerender()}}
 });
-if(SRV)MC.servidor.conectar({state,AL,ST,COMP,retri,redesenhar:()=>{redrawer();if(cur)rerender()}}).then(route);else route();
+if(SRV)MC.servidor.conectar({state,AL,ALF,ST,COMP,derivar,redesenhar:()=>{redrawer();if(cur)rerender()}}).then(route);else route();
 }
