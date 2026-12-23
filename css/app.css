@@ -1,4 +1,4 @@
-:root{color-scheme:light;--bg:#fff;--soft:#F6F7F8;--ink:#1F2328;--mut:#5B6470;--line:#E3E5E8;--acc:#0F766E;--acc-d:#0B5F58;--cri:#B91C1C;--duv:#A16207;--reg:#047857}
+:root{color-scheme:light;--bg:#fff;--soft:#F6F7F8;--ink:#1F2328;--mut:#5B6470;--line:#E3E5E8;--acc:#0F766E;--acc-d:#0B5F58;--cri:#B91C1C;--duv:#A16207;--reg:#047857;--cri-l:#FBEAEA;--duv-l:#FBF1E0;--reg-l:#E6F4EE}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;line-height:1.25;font-weight:600}
@@ -78,6 +78,11 @@ details summary{cursor:pointer;color:var(--acc);margin-top:10px}
 .check li{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
 .field{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:6px;background:#fff;padding:7px 10px;margin-bottom:6px}
 .field[aria-pressed="true"]{border-color:var(--acc);background:var(--soft)}
+.field.f-cri,.chk li.f-cri{border-color:var(--cri);background:var(--cri-l)}
+.field.f-duv,.chk li.f-duv{border-color:var(--duv);background:var(--duv-l)}
+.field.f-cri[aria-pressed="true"]{box-shadow:0 0 0 1px var(--cri)}
+.field.f-duv[aria-pressed="true"]{box-shadow:0 0 0 1px var(--duv)}
+.chk li{padding:5px 8px;border:1px solid transparent;border-radius:6px;margin-bottom:2px}
 .alert{border-left:3px solid currentColor;padding:2px 0 2px 12px;margin-bottom:14px}
 .alert>*{color:var(--ink)}
 .alert .sev{color:inherit}
@@ -138,6 +143,9 @@ section+section{margin-top:28px}
 .kcards{display:flex;flex-direction:column;gap:8px}
 .kcard{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;background:#fff;border:0;border-radius:6px;padding:10px 12px;font-size:14px;box-shadow:0 1px 0 rgba(17,24,39,.06)}
 .kcard:hover{box-shadow:0 0 0 1.5px var(--acc)}
+.kcol-cri .kcard:hover{box-shadow:0 0 0 1.5px var(--cri);background:var(--cri-l)}
+.kcol-duv .kcard:hover{box-shadow:0 0 0 1.5px var(--duv);background:var(--duv-l)}
+.kcol-reg .kcard:hover{box-shadow:0 0 0 1.5px var(--reg);background:var(--reg-l)}
 .kmont{font-size:13px}
 .kmot{margin-top:6px}
 .kst{font-size:13px;color:var(--mut);margin-top:4px}
